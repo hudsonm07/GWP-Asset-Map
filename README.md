@@ -1,0 +1,1 @@
+# GWP-Asset-Map
