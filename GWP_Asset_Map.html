@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive map of the Greater Washington region's key economic assets — Baltimore to Richmond. Greater Washington Partnership.">
+  <title>Regional Asset Map | Greater Washington Partnership</title>
+
+  <!-- Brand typography from the GWP style guide -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
+
+  <!-- Mapbox mapping library -->
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css" rel="stylesheet">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
+
+  <!-- TopoJSON helper for converting state boundary data into GeoJSON -->
+  <script src="https://unpkg.com/topojson-client@3/dist/topojson-client.min.js"></script>
+
+  <style>
+    /* Light theme styling and GWP brand colors */
+    :root {
+    /*Color variable assignments*/
+      --gwp-navy:       #0f456b;   /* Primary navy PMS 534 C */
+      --gwp-red:        #e5475b;   /* Primary red  PMS 710 C */
+      --gwp-gold:       #eeab36;   /* Primary gold PMS 143 C */
+      --gwp-navy-tint:  #135f84;    /*alt colors */
+      --gwp-red-tint:   #f06877;
+      --gwp-gold-tint:  #fdc166;
+      --gwp-navy-shade: #13395f;
+      --gwp-red-shade:  #c73d49;
+      --gwp-gold-shade: #e19b2a;
+      --gwp-gray-900:   #333333;   /* headings / body text  */
+      --gwp-gray-600:   #666666;   /* secondary text        */
+      --gwp-gray-400:   #8a8a8a;   /* muted / decorative    */
+      --gwp-gray-200:   #c4c4c4;   /* borders               */
+      --gwp-gray-100:   #ededed;   /* hairlines, surfaces   */
+      --gwp-white:      #ffffff;
+
+      --sidebar-bg:        var(--gwp-white);
+      --sidebar-header-bg: var(--gwp-white);
+      --sidebar-footer-bg: var(--gwp-white);
+      --sidebar-surface:   var(--gwp-white);
+      --sidebar-shadow:    0 0 0 1px var(--gwp-gray-100), 2px 0 12px rgba(19,57,95,0.08);
+
+      --text-heading:   var(--gwp-navy);       /* map title              */
+      --text-default:   var(--gwp-gray-900);   /* labels, values         */
+      --text-muted:     var(--gwp-gray-600);   /* eyebrow, subtitle      */
+      --text-dimmed:    var(--gwp-gray-400);   /* decorative micro-copy  */
+      --group-name-color: var(--gwp-gray-900);
+
+      --border-default: var(--gwp-gray-200);
+      --border-subtle:  var(--gwp-gray-100);
+      --header-border:  var(--gwp-gray-100);
+      --row-hover:      rgba(15,69,107,0.06);  
+
+      /* Buttons (zoom / toggle) */
+      --btn-border:        var(--gwp-gray-200);
+      --btn-text:          var(--gwp-gray-600);
+      --btn-hover-bg:      rgba(15,69,107,0.07);
+      --btn-hover-border:  var(--gwp-navy);
+      --btn-hover-text:    var(--gwp-navy);
+      --btn-active-bg:     var(--gwp-navy);
+      --btn-active-border: var(--gwp-navy);
+      --btn-active-text:   var(--gwp-white);
+
+      /* Quick-view buttons */
+      --qv-bg:            var(--gwp-white);
+      --qv-border:        var(--gwp-gray-200);
+      --qv-text:          var(--gwp-gray-900);
+      --qv-hover-bg:      rgba(15,69,107,0.06);
+      --qv-hover-border:  var(--gwp-navy);
+      --qv-active-bg:     var(--gwp-navy);
+      --qv-active-border: var(--gwp-navy);
+      --qv-active-text:   var(--gwp-white);
+
+      /* Innovation-district buttons (tied to district category color) */
+      --district-border:       #f6a9b1;               /* red-tint */
+      --district-text:         var(--gwp-red-shade);  /* AA on white (5.5:1)   */
+      --district-hover-bg:     rgba(240,104,119,0.12);
+      --district-hover-border: var(--gwp-red-shade);
+      --district-hover-text:   var(--gwp-red-shade);
+      --district-active-bg:    var(--gwp-red-shade);
+      --district-active-text:  var(--gwp-white);
+
+      /* Search */
+      --search-bg:          var(--gwp-white);
+      --search-border:      var(--gwp-gray-200);
+      --search-focus:       var(--gwp-navy);
+      --search-placeholder: var(--gwp-gray-400);
+
+      /* Section titles + brand marks */
+      --section-title-color: var(--gwp-gray-600);
+      --section-rule:        var(--gwp-gray-100);
+      --overscore-color:     var(--gwp-gold);   /* Guidelines p.5: overscores above subheads */
+      --underscore-1: var(--gwp-gold);          /* 3-color underscore, lightest→darkest */
+      --underscore-2: var(--gwp-red);
+      --underscore-3: var(--gwp-navy);
+
+      /* Controls */
+      --checkbox-accent: var(--gwp-navy);
+      --swatch-outline:  rgba(0,0,0,0.15);
+      --transit-bg:      var(--gwp-gray-100);
+      --pill-outline:    rgba(0,0,0,0.12);
+      --micro-label:     var(--gwp-gray-400);
+      --scroll-thumb:    var(--gwp-gray-200);
+
+      /* Footer */
+      --count-strong: var(--gwp-navy);
+      --reset-color:  var(--gwp-red-shade);
+      --reset-hover:  var(--gwp-red);
+
+      --focus-ring: var(--gwp-navy);
+
+      /* Onboarding overlay scrim (modal backdrop) */
+      --onboarding-backdrop: rgba(19,57,95,0.45); /* gwp-navy-shade @ 45% opacity */
+
+      /* ── Shared: popup (white card on the map in both themes) ── */
+      --popup-bg:         var(--gwp-white);
+      --popup-text:       var(--gwp-gray-900);
+      --popup-label:      var(--gwp-gray-600);
+      --popup-badge-bg:   var(--gwp-gray-100);
+      --popup-badge-text: var(--gwp-gray-900);
+
+      /* Page behind the map while tiles load */
+      --page-bg: var(--gwp-gray-100);
+
+      /* Typography - Lato per Guidelines p.4 (Calibri is office-only) */
+      --font-family:    'Lato', 'Segoe UI', Arial, sans-serif;
+      --font-size-base: 14px;
+
+      /* Spacing system - 4px base unit */
+      --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+      --space-4: 16px; --space-5: 24px;
+
+      /* Layout */
+      --sidebar-width:     300px;
+      --sidebar-min-width: 270px;
+
+      /* Border radius */
+      --radius-xs: 3px; --radius-sm: 4px; --radius-md: 5px;
+      --radius-lg: 6px; --radius-xl: 8px;
+    }
+
+    /* Base reset and global page defaults */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font-family);
+      font-size: var(--font-size-base);
+      line-height: 1.5;
+      background: var(--page-bg);
+      color: var(--text-default);
+    }
+
+    /* Clear keyboard focus styling for accessibility */
+    button:focus-visible,
+    input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Main layout for the map and sidebar */
+    #app { display: flex; height: 100vh; min-height: 600px; }
+
+    /* Sidebar panel styling */
+    #sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-min-width);
+      background: var(--sidebar-bg);
+      color: var(--text-default);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--sidebar-shadow);
+      z-index: 10;
+    }
+    #sidebar-header {
+      padding: var(--space-5) var(--space-4) var(--space-4);
+      background: var(--sidebar-header-bg);
+      border-bottom: 1px solid var(--header-border);
+      flex-shrink: 0;
+    }
+    #sidebar-header .org {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    /* Headings in caps, Lato Black - Guidelines p.4 */
+    #sidebar-header h1 {
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-heading);
+      line-height: 1.25;
+    }
+    /* 3-color brand underscore, lightest to darkest - Guidelines p.5.
+       Used once, on the top-level title only (avoid over-use). */
+    .brand-underscore { display: flex; gap: 3px; margin: 8px 0 8px; }
+    .brand-underscore span { width: 18px; height: 4px; }
+    .brand-underscore span:nth-child(1) { background: var(--underscore-1); }
+    .brand-underscore span:nth-child(2) { background: var(--underscore-2); }
+    .brand-underscore span:nth-child(3) { background: var(--underscore-3); }
+    #sidebar-header .subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Scrollable content area inside the sidebar */
+    #sidebar-body { flex: 1; overflow-y: auto; padding: var(--space-4); }
+    #sidebar-body::-webkit-scrollbar { width: 6px; }
+    #sidebar-body::-webkit-scrollbar-track { background: transparent; }
+    #sidebar-body::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: var(--radius-xs); }
+
+    /* Styling for the filter groups and section headers */
+    .filter-section { margin-bottom: var(--space-5); }
+    /* Subhead pattern: small gold overscore above caps title - Guidelines p.5 */
+    .filter-section-title {
+      position: relative;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--section-title-color);
+      padding-top: 7px;
+      margin-bottom: var(--space-3);
+      border-bottom: 1px solid var(--section-rule);
+      padding-bottom: 6px;
+    }
+    .filter-section-title::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 18px; height: 3px;
+      background: var(--overscore-color);
+    }
+    .fst-row { display: flex; justify-content: space-between; align-items: center; }
+    .fst-actions { display: flex; gap: 6px; }
+
+    /* ── Category checkboxes ─────────────────────────── */
+    .filter-item {
+      display: flex; align-items: center; gap: 9px;
+      padding: 6px; border-radius: var(--radius-md);
+      cursor: pointer; user-select: none; transition: background 0.15s;
+    }
+    .filter-item:hover { background: var(--row-hover); }
+    .filter-item input[type="checkbox"] {
+      width: 15px; height: 15px; flex-shrink: 0;
+      cursor: pointer; accent-color: var(--checkbox-accent);
+    }
+    .swatch {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset 0 0 0 1.5px var(--swatch-outline);
+    }
+    .filter-label { font-size: 13px; color: var(--text-default); line-height: 1.35; }
+
+    /* ── Toggle all buttons ──────────────────────────── */
+    .toggle-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .toggle-btn {
+      flex: 1; padding: 4px 10px; background: transparent;
+      border: 1px solid var(--btn-border); color: var(--btn-text);
+      border-radius: var(--radius-sm); font-size: 11px; font-weight: 700;
+      letter-spacing: 0.3px; cursor: pointer; font-family: inherit;
+      transition: all 0.15s;
+    }
+    .toggle-btn:hover {
+      background: var(--btn-hover-bg);
+      border-color: var(--btn-hover-border);
+      color: var(--btn-hover-text);
+    }
+
+    /* Map area sizing and placement */
+    #map { flex: 1; height: 100%; position: relative; }
+
+    /* Boundary-layer view selector (bottom-right, like a basemap/terrain picker) */
+    .view-selector {
+      position: absolute;
+      right: 10px;
+      bottom: 34px;
+      z-index: 5;
+      display: flex;
+      background: var(--gwp-white);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 2px 8px rgba(19,57,95,0.22);
+      overflow: hidden;
+    }
+    .view-selector-btn {
+      padding: 6px 12px;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--btn-border);
+      color: var(--btn-text);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .view-selector-btn:last-child { border-right: none; }
+    .view-selector-btn:hover {
+      background: var(--btn-hover-bg);
+      color: var(--btn-hover-text);
+    }
+    .view-selector-btn.active {
+      background: var(--btn-active-bg);
+      color: var(--btn-active-text);
+    }
+
+    /* Mapbox control styling */
+    .mapboxgl-ctrl-group {
+      border-radius: var(--radius-lg);
+      box-shadow: 0 2px 8px rgba(19,57,95,0.22);
+    }
+    .mapboxgl-ctrl-group button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+
+    /* Popup card styling and category accent bar */
+    .mapboxgl-popup-content {
+      background: var(--popup-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 6px 24px rgba(19,57,95,0.18);
+      padding: 0; min-width: 230px; max-width: 300px;
+      overflow: hidden; font-family: var(--font-family);
+    }
+    .mapboxgl-popup-close-button {
+      color: var(--gwp-gray-400); font-size: 18px;
+      padding: 4px 8px; right: 0; top: 0;
+    }
+    .mapboxgl-popup-close-button:hover { color: var(--gwp-gray-900); background: transparent; }
+    .popup-header { padding: 12px 34px 6px 16px; }
+    .popup-category {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 1.1px; text-transform: uppercase;
+      color: var(--popup-label); margin-bottom: 4px;
+    }
+    .popup-cat-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+    }
+    .popup-name { font-size: 15px; font-weight: 900; color: var(--gwp-navy); line-height: 1.3; }
+    .popup-body { padding: 8px 16px 14px; }
+    .popup-row {
+      display: flex; gap: 8px; align-items: baseline;
+      margin-bottom: 6px; font-size: 12.5px;
+    }
+    .popup-row-label {
+      color: var(--popup-label); font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      min-width: 60px; flex-shrink: 0;
+    }
+    .popup-row-value { color: var(--popup-text); font-weight: 400; }
+    .popup-badge {
+      display: inline-block; background: var(--popup-badge-bg);
+      color: var(--popup-badge-text); border-radius: var(--radius-sm);
+      padding: 2px 7px; font-size: 11px; font-weight: 700;
+    }
+
+    /* Search input styling */
+    .sb-search {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--search-bg); border: 1px solid var(--search-border);
+      border-radius: var(--radius-lg); padding: 8px 10px;
+      margin-bottom: var(--space-4); transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .sb-search:focus-within {
+      border-color: var(--search-focus);
+      box-shadow: 0 0 0 2px var(--row-hover);
+    }
+    .sb-search input {
+      background: none; border: none; outline: none;
+      color: var(--text-default); font-size: 13px; width: 100%; font-family: inherit;
+    }
+    .sb-search input::placeholder { color: var(--search-placeholder); }
+    .sb-search-icon { color: var(--text-muted); flex-shrink: 0; display: block; }
+
+    /* Region zoom button styling */
+    .zoom-grid { display: flex; flex-wrap: nowrap; gap: 6px; }
+    .zoom-btn {
+      flex: 1; padding: 5px 4px; background: transparent;
+      border: 1px solid var(--btn-border); border-radius: var(--radius-md);
+      color: var(--btn-text); font-size: 12px; cursor: pointer;
+      font-family: inherit; transition: all 0.15s; white-space: nowrap;
+      text-align: center;
+    }
+    .zoom-btn:hover {
+      background: var(--btn-hover-bg);
+      border-color: var(--btn-hover-border);
+      color: var(--btn-hover-text);
+    }
+    .zoom-btn.active {
+      background: var(--btn-active-bg);
+      border-color: var(--btn-active-border);
+      color: var(--btn-active-text);
+      font-weight: 700;
+    }
+
+    /* Innovation district zoom button styling */
+    .district-zoom-strip { margin: 4px 0 2px 20px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .district-zoom-btn {
+      padding: 3px 8px; background: transparent;
+      border: 1px solid var(--district-border); border-radius: var(--radius-sm);
+      color: var(--district-text); font-size: 11px; cursor: pointer;
+      font-family: inherit; transition: all 0.15s; white-space: nowrap;
+    }
+    .district-zoom-btn:hover {
+      background: var(--district-hover-bg);
+      border-color: var(--district-hover-border);
+      color: var(--district-hover-text);
+    }
+    .district-zoom-btn.active {
+      background: var(--district-active-bg);
+      border-color: var(--district-active-bg);
+      color: var(--district-active-text);
+      font-weight: 700;
+    }
+
+    /* Quick-view preset button styling */
+    .quick-views-list { display: flex; flex-direction: column; gap: 4px; }
+    .qv-btn {
+      display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+      background: var(--qv-bg); border: 1px solid var(--qv-border);
+      border-radius: var(--radius-lg); color: var(--qv-text); font-size: 12px;
+      cursor: pointer; font-family: inherit; text-align: left; transition: all 0.15s;
+    }
+    .qv-btn:hover { background: var(--qv-hover-bg); border-color: var(--qv-hover-border); }
+    .qv-btn.active {
+      background: var(--qv-active-bg);
+      border-color: var(--qv-active-border);
+      color: var(--qv-active-text);
+      font-weight: 700;
+    }
+    .qv-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px var(--swatch-outline); }
+
+    /* Grouped category section styling */
+    .cat-group { margin-bottom: var(--space-2); }
+    .group-header {
+      display: flex; align-items: center; gap: 8px; padding: 6px;
+      border-radius: var(--radius-md); cursor: pointer; user-select: none;
+    }
+    .group-header:hover { background: var(--row-hover); }
+    .group-header input[type="checkbox"] {
+      width: 14px; height: 14px; flex-shrink: 0;
+      accent-color: var(--checkbox-accent); cursor: pointer;
+    }
+    .group-color { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px var(--swatch-outline); }
+    .group-name { font-size: 12.5px; font-weight: 700; color: var(--group-name-color); flex: 1; }
+    .group-count { font-size: 10.5px; color: var(--text-dimmed); }
+    .group-items { padding-left: var(--space-4); }
+
+    /* HBCU-only filter styling */
+    .sub-filter { padding-left: 24px !important; }
+    .sub-filter .filter-label { font-size: 11.5px; color: var(--text-muted); font-style: italic; }
+
+    /* Transit layer controls */
+    .transit-subsection {
+      margin-top: 6px; padding: 8px 10px;
+      background: var(--transit-bg); border-radius: var(--radius-md);
+    }
+    .transit-label-header {
+      font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px;
+      text-transform: uppercase; color: var(--micro-label); margin-bottom: 6px;
+    }
+    .transit-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+    .transit-item.unavailable { opacity: 0.4; }
+    /* Transit badges keep the official agency colors */
+    .transit-pill { width: 20px; height: 5px; border-radius: var(--radius-xs);
+      flex-shrink: 0; box-shadow: 0 0 0 1px var(--pill-outline); }
+    .transit-pill.dashed {
+      background: repeating-linear-gradient(90deg,#666 0,#666 4px,transparent 4px,transparent 7px);
+      height: 4px; border-radius: 0; box-shadow: none;
+    }
+    .transit-name { font-size: 12px; color: var(--text-default); flex: 1; }
+    .transit-toggle { width: 14px; height: 14px; accent-color: var(--checkbox-accent); cursor: pointer; }
+
+    /* Footer actions in the sidebar */
+    #sidebar-footer {
+      padding: var(--space-3) var(--space-4);
+      background: var(--sidebar-footer-bg);
+      border-top: 1px solid var(--border-subtle);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .count-display { font-size: 11.5px; color: var(--text-muted); }
+    .count-display strong { color: var(--count-strong); font-size: 14px; font-weight: 900; }
+    #reset-filters {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--reset-color); cursor: pointer;
+      border: none; background: none; font-family: inherit; padding: 2px 0;
+    }
+    #reset-filters:hover { color: var(--reset-hover); text-decoration: underline; }
+
+    /* Responsive layout tweaks for narrower screens */
+    @media (max-width: 640px) {
+      #sidebar { width: 240px; min-width: 240px; }
+    }
+    /* Smallest phones (portrait ~320px): cap sidebar harder so the map
+       keeps a usable width instead of being squeezed to ~80px. */
+    @media (max-width: 400px) {
+      #sidebar { width: 190px; min-width: 190px; max-width: 190px; }
+    }
+
+    /* ══════════════════════════════════════════════════════
+       ONBOARDING: shared overlay chrome (greeting + tutorial)
+       ══════════════════════════════════════════════════════ */
+    .onboarding-backdrop {
+      position: fixed; inset: 0;
+      background: var(--onboarding-backdrop);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 2000;
+      padding: var(--space-5);
+    }
+    /* The [hidden] attribute alone can't win against the display:flex rule
+       above (author CSS always beats the UA default [hidden]{display:none}),
+       so it has to be restated explicitly here. */
+    .onboarding-backdrop[hidden] { display: none; }
+    .onboarding-card {
+      position: relative;
+      background: var(--gwp-white);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 6px 24px rgba(19,57,95,0.18);
+      width: 480px; max-width: 100%;
+      max-height: calc(100vh - var(--space-5) * 2);
+      overflow-y: auto;
+      padding: var(--space-5);
+      font-family: var(--font-family);
+    }
+    .onboarding-close-x {
+      position: absolute; top: 8px; right: 8px;
+      width: 26px; height: 26px;
+      display: flex; align-items: center; justify-content: center;
+      background: none; border: none; font-size: 20px; line-height: 1;
+      color: var(--gwp-gray-400); cursor: pointer; padding: 0;
+      font-family: inherit; border-radius: var(--radius-sm);
+    }
+    .onboarding-close-x:hover { color: var(--gwp-gray-900); }
+
+    /* Reserve room below the corner X so it never overlaps panel content
+       (the tutorial video in particular runs edge-to-edge). */
+    .onboarding-panel { padding-top: 14px; }
+
+    /* Logo image frame - fixed height, flexible width, never crops the mark */
+    .onboarding-logo-frame {
+      height: 150px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+    .onboarding-logo { height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+
+    .onboarding-subheader {
+      font-size: 19px; font-weight: 600; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--text-heading); line-height: 1.25;
+      padding-right: var(--space-4); /* keep clear of the X button */
+    }
+    .onboarding-body-text {
+      color: var(--text-default); font-size: var(--font-size-base);
+      line-height: 1.5; margin: var(--space-2) 0 var(--space-5);
+    }
+
+    .onboarding-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3); flex-wrap: wrap;
+    }
+    .onboarding-footer-actions { display: flex; align-items: center; gap: var(--space-4); }
+
+    .onboarding-link-btn {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--text-muted); cursor: pointer;
+      border: none; background: none; font-family: inherit; padding: 4px 2px;
+    }
+    .onboarding-link-btn:hover { color: var(--gwp-navy); text-decoration: underline; }
+
+    .onboarding-btn-primary {
+      padding: 8px 20px;
+      background: var(--qv-active-bg); border: 1px solid var(--qv-active-border);
+      color: var(--qv-active-text); border-radius: var(--radius-lg);
+      font-size: 13px; font-weight: 700; font-family: inherit;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .onboarding-btn-primary:hover { background: var(--gwp-navy-shade); border-color: var(--gwp-navy-shade); }
+
+    @media (max-width: 640px) {
+      .onboarding-backdrop { padding: var(--space-3); }
+      .onboarding-card { width: 100%; max-height: calc(100vh - var(--space-3) * 2); padding: var(--space-4); }
+    }
+    @media (max-width: 400px) {
+      .onboarding-backdrop { padding: 0; }
+      .onboarding-card { width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+    }
+
+    /* ══════════════════════════════════════════════════════
+       ONBOARDING: tutorial walkthrough (Component 2)
+       ══════════════════════════════════════════════════════ */
+    .tutorial-media {
+      width: 100%; aspect-ratio: 16 / 9; background: var(--gwp-gray-100);
+      border-radius: var(--radius-lg); overflow: hidden; margin-bottom: var(--space-4);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .tutorial-video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tutorial-copy { transition: opacity 0.22s ease, transform 0.22s ease; margin-bottom: var(--space-4); }
+    .tutorial-step-title {
+      font-size: 15px; font-weight: 900; color: var(--text-heading);
+      text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;
+    }
+    .tutorial-caption { font-size: 13px; color: var(--text-default); line-height: 1.5; }
+
+    .onboarding-tutorial.is-transitioning .tutorial-media,
+    .onboarding-tutorial.is-transitioning .tutorial-copy {
+      opacity: 0; transform: translateX(6px);
+    }
+
+    .tutorial-footer { display: flex; flex-direction: column; gap: var(--space-3); }
+    .tutorial-footer-top { display: flex; align-items: center; justify-content: space-between; }
+    .tutorial-indicator {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      color: var(--text-muted); text-transform: uppercase;
+    }
+    .tutorial-nav { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+    .tutorial-back-btn {
+      padding: 8px 16px; background: transparent; border: 1px solid var(--btn-border);
+      color: var(--btn-text); border-radius: var(--radius-lg); font-size: 13px; font-weight: 700;
+      font-family: inherit; cursor: pointer; transition: all 0.15s;
+    }
+    .tutorial-back-btn:hover { background: var(--btn-hover-bg); border-color: var(--btn-hover-border); color: var(--btn-hover-text); }
+    .tutorial-back-btn.is-hidden { visibility: hidden; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tutorial-media, .tutorial-copy { transition: none !important; }
+    }
+
+    /* ══════════════════════════════════════════════════════
+       ONBOARDING: reusable info icon + tooltip (Component 3)
+       Built generically so any control can adopt the same
+       .info-trigger/.info-icon/.info-tooltip trio later.
+       ══════════════════════════════════════════════════════ */
+    .info-trigger { position: relative; display: inline-flex; }
+    .info-icon {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 1px solid var(--btn-border); background: var(--gwp-white);
+      color: var(--btn-text); font-size: 10px; font-weight: 700; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-family: inherit; padding: 0; transition: all 0.15s;
+    }
+    .info-icon:hover, .info-icon:focus-visible {
+      border-color: var(--btn-hover-border); color: var(--btn-hover-text); background: var(--btn-hover-bg);
+    }
+    .info-tooltip {
+      position: fixed; top: 0; left: 0; max-width: 210px;
+      background: var(--popup-bg); color: var(--popup-text);
+      border-radius: var(--radius-lg); box-shadow: 0 6px 24px rgba(19,57,95,0.18);
+      padding: var(--space-3); font-size: 12px; line-height: 1.4;
+      z-index: 1500; opacity: 0; visibility: hidden;
+      transition: opacity 0.15s ease; pointer-events: none;
+    }
+    .info-tooltip.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    /* Quick-view rows: button + trailing info icon pinned to its right edge.
+       Kept as siblings (not nested) since a button cannot contain a button. */
+    .qv-row { position: relative; display: flex; }
+    .qv-row .qv-btn { flex: 1; padding-right: 28px; }
+    /* top:50% + margin-top (not transform) - a transform here would create a
+       new containing block for the fixed-position .info-tooltip inside it,
+       breaking its viewport-relative positioning. .info-icon is a fixed 16px
+       circle, so a -8px margin centers it exactly like translateY(-50%) would. */
+    .qv-row .info-trigger { position: absolute; top: 50%; right: 7px; margin-top: -8px; }
+
+    /* ══════════════════════════════════════════════════════
+       Sidebar footer: onboarding re-entry control
+       ══════════════════════════════════════════════════════ */
+    .sidebar-footer-actions { display: flex; align-items: center; gap: var(--space-3); }
+    #onboarding-reopen {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--text-muted); cursor: pointer;
+      border: none; background: none; font-family: inherit; padding: 2px 0;
+    }
+    #onboarding-reopen:hover { color: var(--gwp-navy); text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Sidebar with filters and map controls -->
+  <aside id="sidebar">
+    <div id="sidebar-header">
+      <h1>Greater Washington Asset Map</h1>
+      <div class="brand-underscore" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+
+    <div id="sidebar-body">
+
+      <!-- Search box for finding assets by name -->
+      <div class="sb-search" role="search">
+        <svg class="sb-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
+        <input type="text" id="search-input" placeholder="Search assets by keyword..." aria-label="Search assets">
+      </div>
+
+      <!-- Buttons for jumping to major regional views -->
+      <div class="filter-section">
+        <div class="filter-section-title">Zoom to region</div>
+        <div class="zoom-grid">
+          <button class="zoom-btn active" data-region="full">Full View</button>
+          <button class="zoom-btn" data-region="dc">DC</button>
+          <button class="zoom-btn" data-region="baltimore">Baltimore</button>
+          <button class="zoom-btn" data-region="richmond">Richmond</button>
+        </div>
+      </div>
+
+      <!-- Preset views for common map combinations -->
+      <div class="filter-section">
+        <div class="filter-section-title">Quick views</div>
+        <div class="quick-views-list">
+          <div class="qv-row">
+            <button class="qv-btn" data-view="innovation">
+              <span class="qv-dot" style="background:#e5475b"></span>
+              <span>Innovation ecosystems</span>
+            </button>
+            <span class="info-trigger">
+              <button type="button" class="info-icon" aria-describedby="tip-innovation" aria-label="More info about Innovation ecosystems">?</button>
+              <div class="info-tooltip" id="tip-innovation" role="tooltip">Federal labs, universities, innovation districts and incubators driving the region's next industries.</div>
+            </span>
+          </div>
+          <div class="qv-row">
+            <button class="qv-btn" data-view="corporate">
+              <span class="qv-dot" style="background:#eeab36"></span>
+              <span>Corporate bases</span>
+            </button>
+            <span class="info-trigger">
+              <button type="button" class="info-icon" aria-describedby="tip-corporate" aria-label="More info about Corporate bases">?</button>
+              <div class="info-tooltip" id="tip-corporate" role="tooltip">Board Partner and Leadership Council headquarters, offices and the region's Fortune 500 companies.</div>
+            </span>
+          </div>
+          <div class="qv-row">
+            <button class="qv-btn" data-view="connected">
+              <span class="qv-dot" style="background:#8a8a8a"></span>
+              <span>Connected regions</span>
+            </button>
+            <span class="info-trigger">
+              <button type="button" class="info-icon" aria-describedby="tip-connected" aria-label="More info about Connected regions">?</button>
+              <div class="info-tooltip" id="tip-connected" role="tooltip">Airports, train stations and transit lines connecting the Baltimore-to-Richmond corridor.</div>
+            </span>
+          </div>
+          <div class="qv-row">
+            <button class="qv-btn" data-view="partners">
+              <span class="qv-dot" style="background:#0f456b"></span>
+              <span>GWP partners only</span>
+            </button>
+            <span class="info-trigger">
+              <button type="button" class="info-icon" aria-describedby="tip-partners" aria-label="More info about GWP partners only">?</button>
+              <div class="info-tooltip" id="tip-partners" role="tooltip">Board Partner and Leadership Council organization locations exclusively.</div>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Asset category filters -->
+      <div class="filter-section">
+        <div class="filter-section-title fst-row">
+          <span>Asset categories</span>
+          <span class="fst-actions">
+            <button class="toggle-btn" id="select-all">All</button>
+            <button class="toggle-btn" id="clear-all">None</button>
+          </span>
+        </div>
+
+        <!-- Group: corporate and network presence -->
+        <div class="cat-group">
+          <label class="group-header">
+            <input type="checkbox" class="group-checkbox" data-group="corporate" checked>
+            <span class="group-color" style="background:#0f456b"></span>
+            <span class="group-name">GWP network &amp; corporate presence</span>
+            <span class="group-count" id="count-corporate"></span>
+          </label>
+          <div class="group-items">
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="corporate" value="Board / Leadership Council" checked>
+              <span class="swatch" style="background:#0f456b"></span>
+              <span class="filter-label">GWP Partners — HQ</span>
+            </label>
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="corporate" value="Board / LC (Additional Offices)" checked>
+              <span class="swatch" style="background:#135f84"></span>
+              <span class="filter-label">GWP Partners — additional offices</span>
+            </label>
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="corporate" value="Fortune 500 Companies" checked>
+              <span class="swatch" style="background:#eeab36"></span>
+              <span class="filter-label">Fortune 500 companies</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Group: innovation and knowledge economy -->
+        <div class="cat-group">
+          <label class="group-header">
+            <input type="checkbox" class="group-checkbox" data-group="innovation" checked>
+            <span class="group-color" style="background:#e5475b"></span>
+            <span class="group-name">Innovation &amp; knowledge economy</span>
+            <span class="group-count" id="count-innovation"></span>
+          </label>
+          <div class="group-items">
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="innovation" value="Federal Labs & Research Centers" checked>
+              <span class="swatch" style="background:#e5475b"></span>
+              <span class="filter-label">Federal labs &amp; research centers</span>
+            </label>
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="innovation" value="Major Universities" checked>
+              <span class="swatch" style="background:#333333"></span>
+              <span class="filter-label">Major universities</span>
+            </label>
+            <label class="filter-item sub-filter">
+              <input type="checkbox" id="hbcu-only">
+              <span class="filter-label">HBCUs only</span>
+            </label>
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="innovation" value="Innovation Districts" checked>
+              <span class="swatch" style="background:#f06877"></span>
+              <span class="filter-label">Innovation districts</span>
+            </label>
+            <div class="district-zoom-strip">
+              <button class="district-zoom-btn" data-district="golden-triangle">Golden Triangle</button>
+              <button class="district-zoom-btn" data-district="dc-mid">DC MID</button>
+              <button class="district-zoom-btn" data-district="discovery-district">Discovery District</button>
+              <button class="district-zoom-btn" data-district="national-iq">National IQ</button>
+              <button class="district-zoom-btn" data-district="nexus234">Nexus234</button>
+              <button class="district-zoom-btn" data-district="station-dc">Station DC</button>
+              <button class="district-zoom-btn" data-district="um-biopark">UM BioPark</button>
+              <button class="district-zoom-btn" data-district="riverside">Riverside</button>
+              <button class="district-zoom-btn" data-district="va-biotech">VA Bio+Tech</button>
+            </div>
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="innovation" value="Incubators & Accelerators" checked>
+              <span class="swatch" style="background:#fdc166"></span>
+              <span class="filter-label">Incubators &amp; accelerators</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Group: infrastructure and connectivity -->
+        <div class="cat-group">
+          <label class="group-header">
+            <input type="checkbox" class="group-checkbox" data-group="infrastructure" checked>
+            <span class="group-color" style="background:#8a8a8a"></span>
+            <span class="group-name">Infrastructure &amp; connectivity</span>
+            <span class="group-count" id="count-infrastructure"></span>
+          </label>
+          <div class="group-items">
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="infrastructure" value="Major Transportation Hubs" checked>
+              <span class="swatch" style="background:#8a8a8a"></span>
+              <span class="filter-label">Transportation hubs</span>
+            </label>
+            <div class="transit-subsection">
+              <div class="transit-label-header">Transit lines</div>
+              <div class="transit-item">
+                <div class="transit-pill" style="background:linear-gradient(90deg,#E51C15 0%,#E51C15 25%,#FFD700 25%,#FFD700 50%,#CC0000 50%,#CC0000 75%,#3366CC 75%,#3366CC 100%)"></div>
+                <span class="transit-name">City metro systems</span>
+                <input type="checkbox" class="transit-toggle" data-transit="dc-metro,balt-lightrail,balt-metro,richmond-pulse,norfolk-tide">
+              </div>
+              <div class="transit-item">
+                <div class="transit-pill" style="background:#8B4513"></div>
+                <span class="transit-name">MARC train</span>
+                <input type="checkbox" class="transit-toggle" data-transit="marc">
+              </div>
+              <div class="transit-item">
+                <div class="transit-pill" style="background:#003087"></div>
+                <span class="transit-name">VRE</span>
+                <input type="checkbox" class="transit-toggle" data-transit="vre">
+              </div>
+              <div class="transit-item">
+                <div class="transit-pill" style="background:#2F3192"></div>
+                <span class="transit-name">Amtrak</span>
+                <input type="checkbox" class="transit-toggle" data-transit="amtrak">
+              </div>
+              <div class="transit-item">
+                <div class="transit-pill dashed"></div>
+                <span class="transit-name">Highway corridors</span>
+                <input type="checkbox" class="transit-toggle" data-transit="highway">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group: quality of place -->
+        <div class="cat-group">
+          <label class="group-header">
+            <input type="checkbox" class="group-checkbox" data-group="place" checked>
+            <span class="group-color" style="background:#c73d49"></span>
+            <span class="group-name">Quality of place</span>
+            <span class="group-count" id="count-place"></span>
+          </label>
+          <div class="group-items">
+            <label class="filter-item">
+              <input type="checkbox" class="cat-checkbox" data-group="place" value="Sports & Entertainment Venues" checked>
+              <span class="swatch" style="background:#c73d49"></span>
+              <span class="filter-label">Sports &amp; entertainment venues</span>
+            </label>
+          </div>
+        </div>
+
+      </div><!-- /filter-section -->
+    </div><!-- /sidebar-body -->
+
+    <div id="sidebar-footer">
+      <div class="count-display"><strong id="count-num">—</strong> assets visible</div>
+      <div class="sidebar-footer-actions">
+        <button type="button" id="onboarding-reopen">Take the tour</button>
+        <button id="reset-filters">Reset</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main map panel -->
+  <div id="map">
+    <div class="view-selector" role="group" aria-label="Boundary layer">
+      <button class="view-selector-btn active" data-view="none">None</button>
+      <button class="view-selector-btn" data-view="state">State</button>
+      <button class="view-selector-btn" data-view="msa">MSA</button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- Onboarding overlay: greeting modal + tutorial walkthrough (shared chrome) -->
+<div id="onboarding-backdrop" class="onboarding-backdrop" hidden>
+  <div id="onboarding-card" class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <button type="button" id="onboarding-close" class="onboarding-close-x" aria-label="Close">&times;</button>
+
+    <!-- Component 1: Greeting modal -->
+    <div id="onboarding-greeting" class="onboarding-panel">
+      <div class="onboarding-logo-frame">
+        <img class="onboarding-logo" src="assets/img/gwp-logo.png" alt="Greater Washington Partnership">
+      </div>
+      <h2 id="onboarding-title" class="onboarding-subheader">Welcome to the Greater Washington Partnership Regional Asset Map Viewer</h2>
+      <div class="brand-underscore" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="onboarding-body-text">This interactive map highlights key economic assets across the greater Washington region, from Baltimore to Richmond, including corporate headquarters, innovation districts, universities, federal research centers and the transit networks that connect them. Use the filters, search, and Quick Views in the sidebar to explore the assets that matter most to you.</p>
+      <div class="onboarding-footer">
+        <label class="filter-item">
+          <input type="checkbox" id="onboarding-dont-ask">
+          <span class="filter-label">Don't ask me again</span>
+        </label>
+        <div class="onboarding-footer-actions">
+          <button type="button" id="onboarding-skip" class="onboarding-link-btn">Skip</button>
+          <button type="button" id="onboarding-ok" class="onboarding-btn-primary">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Component 2: Tutorial walkthrough -->
+    <div id="onboarding-tutorial" class="onboarding-panel" hidden>
+      <div class="tutorial-media">
+        <video id="tutorial-video" class="tutorial-video" muted loop playsinline aria-hidden="true">
+          <source src="" type="video/mp4">
+        </video>
+      </div>
+      <div class="tutorial-copy">
+        <h2 id="tutorial-step-title" class="tutorial-step-title"></h2>
+        <p id="tutorial-caption" class="tutorial-caption"></p>
+      </div>
+      <div class="tutorial-footer">
+        <div class="tutorial-footer-top">
+          <span id="tutorial-indicator" class="tutorial-indicator" aria-live="polite"></span>
+          <button type="button" id="tutorial-skip" class="onboarding-link-btn">Skip tour</button>
+        </div>
+        <div class="tutorial-nav">
+          <button type="button" id="tutorial-back" class="tutorial-back-btn">Back</button>
+          <button type="button" id="tutorial-next" class="onboarding-btn-primary">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// Map setup and token configuration
+// Sign up for a free Mapbox token at https://account.mapbox.com
+// ═══════════════════════════════════════════════════════════
+mapboxgl.accessToken = 'pk.eyJ1IjoibWh1ZHNvbjA3IiwiYSI6ImNtcXpobTltazAycmEyem93b29jNTFmNmkifQ.KOdd72A_e6mIEn2Cjlc5KA';
+
+// Asset and district data loaded from local GeoJSON files
+let GWP_DATA = null;
+
+// Initialize the map and its data sources
+// These district boundaries are temporary placeholder shapes for now.
+// Replace them with real boundaries from geojson.io when available.
+let DISTRICT_POLYGONS = null;
+
+// Category colors used for styling points and popups
+// GWP Brand Identity Guidelines (Aug 2024), p.3 - Primary / Tints /
+// Shades / Grayscale. Brand colors differentiate groupings (p.10):
+// blues = GWP network • gold = corporate • reds = innovation •
+// grayscale = institutional/infrastructure.
+const CATEGORY_COLORS = {
+  'Board / Leadership Council':      '#0f456b', // brand navy (primary, PMS 534 C)
+  'Board / LC (Additional Offices)': '#135f84', // brand navy tint
+  'Fortune 500 Companies':           '#eeab36', // brand gold (primary, PMS 143 C)
+  'Federal Labs & Research Centers': '#e5475b', // brand red (primary, PMS 710 C)
+  'Major Universities':              '#333333', // brand grayscale 900
+  'Major Transportation Hubs':       '#8a8a8a', // brand grayscale 400
+  'Sports & Entertainment Venues':   '#c73d49', // brand red shade
+  'Innovation Districts':            '#f06877', // brand red tint
+  'Incubators & Accelerators':       '#fdc166'  // brand gold tint
+};
+
+// State outline colors for the regional context layer
+// VA = brand navy (blue) · MD = brand gold (yellow) · DC = brand red
+const STATE_COLORS = {
+  'va': '#0f456b',
+  'dc': '#e5475b',
+  'md': '#eeab36'
+};
+
+// MSA fill/outline colors - mirrors STATE_COLORS so switching between the
+// State and MSA views feels visually consistent. Keyed by CBSA code.
+const MSA_COLORS = {
+  '47900': STATE_COLORS.dc,  // Washington-Arlington-Alexandria
+  '12580': STATE_COLORS.md,  // Baltimore-Columbia-Towson
+  '40060': STATE_COLORS.va   // Richmond
+};
+
+const MSA_FILES = [
+  'Site reference files/Washington-Arlington-Alexandria.geojson',
+  'Site reference files/Baltimore-Columbia-Towson.geojson',
+  'Site reference files/Richmond, VA.geojson'
+];
+
+// Bounding boxes for the regional zoom presets
+const ZOOM_REGIONS = {
+  'full':      [[-79.5, 36.3],  [-74.8, 40.2]],
+  'dc':        [[-77.17, 38.77], [-76.87, 38.99]],
+  'baltimore': [[-76.85, 39.05], [-76.44, 39.58]],
+  'richmond':  [[-77.65, 37.32], [-77.17, 37.68]]
+};
+
+// Preset filter and view combinations for the quick-view buttons
+const QUICK_VIEWS = {
+  'innovation': {
+    cats: ['Federal Labs & Research Centers','Major Universities','Innovation Districts','Incubators & Accelerators'],
+    transit: false
+  },
+  'corporate': {
+    cats: ['Board / Leadership Council','Board / LC (Additional Offices)','Fortune 500 Companies'],
+    transit: false
+  },
+  'connected': {
+    cats: ['Major Transportation Hubs'],
+    transit: true
+  },
+  'partners': {
+    cats: ['Board / Leadership Council','Board / LC (Additional Offices)'],
+    transit: false
+  }
+};
+
+// Configuration for the optional transit layers
+const DISTRICT_ZOOMS = {
+  'golden-triangle':   [[-77.0530, 38.8940], [-77.0330, 38.9128]],
+  'dc-mid':            [[-77.0380, 38.8720], [-77.0050, 38.8910]],
+  'discovery-district':[[-76.9430, 38.9620], [-76.9150, 38.9845]],
+  'national-iq':       [[-77.0690, 38.8280], [-77.0260, 38.8810]],
+  'nexus234':          [[-77.5570, 38.7020], [-77.4810, 38.7878]],
+  'station-dc':        [[-77.0085, 38.9020], [-76.9900, 38.9155]],
+  'um-biopark':        [[-76.6390, 39.2820], [-76.6170, 39.2965]],
+  'riverside':         [[-77.3765, 39.4303], [-77.3565, 39.4450]],
+  'va-biotech':        [[-77.4415, 37.5378], [-77.4250, 37.5525]]
+};
+
+const TRANSIT_CONFIGS = {
+  'marc':    { files: ['Site reference files/MARC_Train_Lines.geojson'],     color: '#8B4513', width: 2,   dashed: false },
+  'vre':     { files: ['Site reference files/VRE_Fredricksburg.geojson', 'Site reference files/VRE_manassas.geojson'], color: '#003087', width: 2, dashed: false },
+  'amtrak':  { files: ['Site reference files/USDOT_Amtrak_Routes.geojson'], color: '#2F3192', width: 1.5, dashed: false },
+  'highway': { files: ['Site reference files/highway_corridors.json'],       color: '#555555', width: 2.5, dashed: true  },
+  'dc-metro': { files: ['Site reference files/DC_Metro_Lines.geojson'], color: '#E51C15', width: 2, dashed: false },
+  'balt-lightrail': { files: ['Site reference files/Maryland_Transit_-_Light_Rail_Lines.geojson'], color: '#FFD700', width: 2.5, dashed: false },
+  'balt-metro': { files: ['Site reference files/Maryland_Transit_-_Baltimore_Metro_Subway_Lines.geojson'], color: '#CC0000', width: 2, dashed: false },
+  'richmond-pulse': { files: ['Site reference files/pulse_brt_route.geojson'], color: '#3366CC', width: 2.5, dashed: false },
+  'norfolk-tide': { files: ['Site reference files/Norfolk_TheTide_Line.geojson'], color: '#00A99D', width: 2.5, dashed: false }
+};
+
+let transitLoaded = {};
+let hubIconsReady = false; // true once the airport/train icons are loaded and tinted
+
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/light-v11',   // clean light basemap
+  center: [-77.15, 38.95],                      // centered on Greater Washington
+  zoom: 7.5,
+  minZoom: 5,
+  maxZoom: 18
+});
+
+// Add zoom and compass controls to the map
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+// Add fullscreen control for the map view
+map.addControl(new mapboxgl.FullscreenControl(), 'top-right');
+
+// Popup instance for asset and district details
+const popup = new mapboxgl.Popup({
+  closeButton: true,
+  closeOnClick: false,
+  maxWidth: '320px'
+});
+
+// Load the map data and build the initial layers
+map.on('load', async () => {
+
+  // Load asset and district data from the reference folder, along with
+  // the public state boundary data for the regional outline layer
+  let STATE_TOPOLOGY = null;
+  let MSA_FEATURES = null;
+  [GWP_DATA, DISTRICT_POLYGONS, STATE_TOPOLOGY, MSA_FEATURES] = await Promise.all([
+    fetch('Site reference files/gwp_assets.geojson').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch('Site reference files/gwp_districts.geojson').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    Promise.all(MSA_FILES.map(f => fetch(f).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })))
+      .then(collections => collections.flatMap(c => c.features || []))
+      .catch(err => { console.warn('MSA layer data unavailable:', err.message); return null; })
+  ]);
+
+  // Load and tint the transportation-hub icons (plane/train). Rasterizing
+  // onto a canvas and compositing with 'source-in' recolors the icon's
+  // opaque pixels solid brand-grey while preserving its own alpha shape
+  // (so a transparent-background silhouette PNG keeps its silhouette,
+  // it just changes color). If either icon fails to load, hubs just stay
+  // as plain grey circles - same graceful-degradation approach used for
+  // the optional data above.
+  function loadTintedIcon(id, url, tintColor, size = 48) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, size, size);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = tintColor;
+        ctx.fillRect(0, 0, size, size);
+        if (!map.hasImage(id)) map.addImage(id, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
+        resolve(true);
+      };
+      img.onerror = () => {
+        console.warn('Transportation hub icon "' + id + '" could not load from ' + url);
+        resolve(false);
+      };
+      img.src = url;
+    });
+  }
+  hubIconsReady = (await Promise.all([
+    loadTintedIcon('icon-airport', 'assets/img/plane.png', '#8a8a8a'),
+    loadTintedIcon('icon-train', 'assets/img/train.png', '#8a8a8a')
+  ])).every(Boolean);
+
+  // Add the main GeoJSON source for the asset points
+  map.addSource('gwp-assets', {
+    type: 'geojson',
+    data: GWP_DATA,
+    cluster: false
+  });
+
+  // Add the district boundary source for the placeholder polygons
+  map.addSource('gwp-districts', {
+    type: 'geojson',
+    data: DISTRICT_POLYGONS
+  });
+
+  // Add the regional state outline layer for Virginia, Maryland, and DC
+  // These boundaries are generated client-side from public Census data so
+  // the map stays lightweight without bundling the geometry files.
+  if (STATE_TOPOLOGY && window.topojson) {
+    try {
+      const statesGeo = topojson.feature(STATE_TOPOLOGY, STATE_TOPOLOGY.objects.states);
+      const STATE_KEYS = { 'Virginia': 'va', 'Maryland': 'md', 'District of Columbia': 'dc' };
+
+      statesGeo.features = statesGeo.features
+        .filter(f => STATE_KEYS[f.properties.name])
+        .map(f => { f.properties.stateKey = STATE_KEYS[f.properties.name]; return f; });
+
+      map.addSource('gwp-states', { type: 'geojson', data: statesGeo });
+
+      map.addLayer({
+        id: 'gwp-state-fill',
+        type: 'fill',
+        source: 'gwp-states',
+        layout: { visibility: 'none' },   // view selector defaults to "None"
+        paint: {
+          'fill-color': ['match', ['get', 'stateKey'],
+            'va', STATE_COLORS.va,
+            'dc', STATE_COLORS.dc,
+            'md', STATE_COLORS.md,
+            '#8a8a8a'
+          ],
+          'fill-opacity': 0.08
+        }
+      });
+
+      map.addLayer({
+        id: 'gwp-state-outline',
+        type: 'line',
+        source: 'gwp-states',
+        layout: { visibility: 'none' },   // view selector defaults to "None"
+        paint: {
+          'line-color': ['match', ['get', 'stateKey'],
+            'va', STATE_COLORS.va,
+            'dc', STATE_COLORS.dc,
+            'md', STATE_COLORS.md,
+            '#8a8a8a'
+          ],
+          'line-width': 1.5,
+          'line-opacity': 0.75
+        }
+      });
+    } catch (err) {
+      console.warn('State outline layer failed to render:', err);
+    }
+  } else {
+    console.warn('State outline layer skipped - state boundary data unavailable (offline?).');
+  }
+
+  // Add the MSA (metro area) fill/outline layer, hidden until the view
+  // selector's "MSA" option is chosen
+  if (MSA_FEATURES) {
+    map.addSource('gwp-msa', { type: 'geojson', data: { type: 'FeatureCollection', features: MSA_FEATURES } });
+
+    const msaColorMatch = ['match', ['get', 'CBSA'],
+      '47900', MSA_COLORS['47900'],
+      '12580', MSA_COLORS['12580'],
+      '40060', MSA_COLORS['40060'],
+      '#8a8a8a'
+    ];
+
+    map.addLayer({
+      id: 'gwp-msa-fill',
+      type: 'fill',
+      source: 'gwp-msa',
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': msaColorMatch,
+        'fill-opacity': 0.08
+      }
+    });
+
+    map.addLayer({
+      id: 'gwp-msa-outline',
+      type: 'line',
+      source: 'gwp-msa',
+      layout: { visibility: 'none' },
+      paint: {
+        'line-color': msaColorMatch,
+        'line-width': 1.5,
+        'line-opacity': 0.75
+      }
+    });
+  } else {
+    console.warn('MSA layer skipped - MSA boundary files unavailable.');
+  }
+
+  // Re-apply whichever view-selector option is active, in case the user
+  // clicked it before these layers finished loading
+  setViewMode(document.querySelector('.view-selector-btn.active')?.dataset.view || 'none');
+
+  // Add the district fill layer for the innovation district polygons
+  map.addLayer({
+    id: 'gwp-district-fill',
+    type: 'fill',
+    source: 'gwp-districts',
+    paint: {
+      'fill-color': '#f06877',   // GWP red tint - innovation-district accent
+      'fill-opacity': 0.18
+    }
+  });
+
+  // Add the district outline layer for clear boundary contrast
+  map.addLayer({
+    id: 'gwp-district-outline',
+    type: 'line',
+    source: 'gwp-districts',
+    paint: {
+      'line-color': '#c73d49',   // GWP red shade - reads clearly on light basemap
+      'line-width': 2
+    }
+  });
+
+  // Add the point layer for the mapped assets. Transportation hubs get their
+  // own icon layer below (plane/train), so they're excluded here once those
+  // icons are ready; if they failed to load, hubs just stay as grey circles.
+  const pointsLayerSpec = {
+    id: 'gwp-points',
+    type: 'circle',
+    source: 'gwp-assets',
+    paint: {
+      // Give each asset type its own visual color
+      'circle-color': ["match", ["get", "category"], "Board / Leadership Council", "#0f456b", "Board / LC (Additional Offices)", "#135f84", "Fortune 500 Companies", "#eeab36", "Federal Labs & Research Centers", "#e5475b", "Major Universities", "#333333", "Major Transportation Hubs", "#8a8a8a", "Sports & Entertainment Venues", "#c73d49", "Innovation Districts", "#f06877", "Incubators & Accelerators", "#fdc166", "#8a8a8a"],  // GWP brand palette - keep in sync with CATEGORY_COLORS
+      'circle-radius': [
+        'interpolate', ['linear'], ['zoom'],
+        6, 4,    // small at low zoom
+        10, 7,   // medium at mid zoom
+        14, 10   // bigger when zoomed in
+      ],
+      'circle-opacity': 0.88,
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 1.5
+    }
+  };
+  if (hubIconsReady) {
+    pointsLayerSpec.filter = ['!=', ['get', 'category'], 'Major Transportation Hubs'];
+  }
+  map.addLayer(pointsLayerSpec);
+
+  // Airport/train icons for transportation hubs, replacing the grey dot
+  if (hubIconsReady) {
+    map.addLayer({
+      id: 'gwp-points-hubs',
+      type: 'symbol',
+      source: 'gwp-assets',
+      filter: ['==', ['get', 'category'], 'Major Transportation Hubs'],
+      layout: {
+        'icon-image': ['match', ['get', 'symbol'], 'train', 'icon-train', 'icon-airport'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.33, 10, 0.58, 14, 0.85],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true
+      }
+    });
+  }
+
+  // Add labels for assets once the map is zoomed in enough
+  map.addLayer({
+    id: 'gwp-labels',
+    type: 'symbol',
+    source: 'gwp-assets',
+    minzoom: 11,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'],
+      'text-size': 11,
+      'text-offset': [0, 1.2],
+      'text-anchor': 'top',
+      'text-max-width': 12,
+      'text-allow-overlap': false
+    },
+    paint: {
+      'text-color': '#13395f',   // GWP navy shade
+      'text-halo-color': '#ffffff',
+      'text-halo-width': 1.5
+    }
+  });
+
+  // Update the cursor when hovering over asset points (both the circle
+  // layer and the transportation-hub icon layer)
+  ['gwp-points', 'gwp-points-hubs'].forEach(layerId => {
+    map.on('mouseenter', layerId, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', layerId, () => { map.getCanvas().style.cursor = ''; });
+  });
+
+  // Update the cursor when hovering over district polygons
+  map.on('mouseenter', 'gwp-district-fill', () => {
+    map.getCanvas().style.cursor = 'pointer';
+  });
+  map.on('mouseleave', 'gwp-district-fill', () => {
+    map.getCanvas().style.cursor = '';
+  });
+
+  // Show a popup when a district polygon is clicked
+  map.on('click', 'gwp-district-fill', (e) => {
+    const props = e.features[0].properties;
+    const center = e.lngLat;
+
+    let rows = '';
+    if (props.industry) rows += row('Industry', props.industry);
+    if (props.city && props.st) rows += row('Location', `${props.city}, ${props.st}`);
+    if (props.msa) rows += row('Region', props.msa);
+    rows += row('Note', 'Placeholder boundary — to be replaced with a drawn polygon.');
+
+    const dColor = CATEGORY_COLORS['Innovation Districts'];
+    const html = `
+      <div class="popup-header" style="border-top:4px solid ${dColor}">
+        <div class="popup-category"><span class="popup-cat-dot" style="background:${dColor}"></span>Innovation District</div>
+        <div class="popup-name">${props.name}</div>
+      </div>
+      <div class="popup-body">
+        ${rows}
+      </div>`;
+
+    popup.setLngLat(center).setHTML(html).addTo(map);
+  });
+
+  // Show a popup when an asset point is clicked (circle layer or the
+  // transportation-hub icon layer)
+  function showAssetPopup(e) {
+    const props = e.features[0].properties;
+    const coords = e.features[0].geometry.coordinates.slice();
+    const color = CATEGORY_COLORS[props.category] || '#0f456b';
+
+    // Build the popup content from the feature properties
+    let rows = '';
+
+    if (props.fullAddress)
+      rows += row('Address', props.fullAddress);
+    if (props.msa)
+      rows += row('Region', props.msa);
+    if (props.industry)
+      rows += row('Industry', props.industry);
+    if (props.focus)
+      rows += row('Focus', props.focus);
+    if (props.stakeholderGroup)
+      rows += row('Group', `<span class="popup-badge">${props.stakeholderGroup}</span>`);
+    if (props.fortune500Rank)
+      rows += row('F500 Rank', `#${props.fortune500Rank}`);
+    if (props.revenue)
+      rows += row('Revenue', props.revenue);
+    if (props.usNewsRank)
+      rows += row('US News Rank', `#${props.usNewsRank}`);
+    if (props.hbcu && props.hbcu === 'Yes')
+      rows += row('', '<span class="popup-badge">HBCU</span>');
+    if (props.notes)
+      rows += row('Note', props.notes);
+
+    const html = `
+      <div class="popup-header" style="border-top:4px solid ${color}">
+        <div class="popup-category"><span class="popup-cat-dot" style="background:${color}"></span>${props.category}</div>
+        <div class="popup-name">${props.name}</div>
+      </div>
+      <div class="popup-body">
+        ${rows || '<div style="color:#888;font-size:12px">No additional details.</div>'}
+      </div>`;
+
+    popup.setLngLat(coords).setHTML(html).addTo(map);
+  }
+  map.on('click', 'gwp-points', showAssetPopup);
+  map.on('click', 'gwp-points-hubs', showAssetPopup);
+
+  // Set the initial visible asset count
+  updateCount();
+});
+
+// Helper for building consistent popup rows
+function row(label, value) {
+  return `<div class="popup-row"><span class="popup-row-label">${label}</span><span class="popup-row-value">${value}</span></div>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// BOUNDARY VIEW SELECTOR (None / State / MSA)
+// ══════════════════════════════════════════════════════════════
+function setViewMode(mode) {
+  const stateVisible = mode === 'state';
+  const msaVisible = mode === 'msa';
+  ['gwp-state-fill', 'gwp-state-outline'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', stateVisible ? 'visible' : 'none');
+  });
+  ['gwp-msa-fill', 'gwp-msa-outline'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', msaVisible ? 'visible' : 'none');
+  });
+}
+
+document.querySelectorAll('.view-selector-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.view-selector-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    setViewMode(btn.dataset.view);
+  });
+});
+
+// ══════════════════════════════════════════════════════════════
+// ZOOM TO REGION
+// ══════════════════════════════════════════════════════════════
+document.querySelectorAll('.zoom-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const region = btn.dataset.region;
+    if (ZOOM_REGIONS[region]) {
+      map.fitBounds(ZOOM_REGIONS[region], { padding: 50, duration: 900 });
+    }
+    document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.district-zoom-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+// Zoom to a selected innovation district
+document.querySelectorAll('.district-zoom-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.district;
+    if (DISTRICT_ZOOMS[key]) {
+      map.fitBounds(DISTRICT_ZOOMS[key], { padding: 60, duration: 900 });
+    }
+    document.querySelectorAll('.district-zoom-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+// ══════════════════════════════════════════════════════════════
+// Transit layers loaded on demand when the user enables them
+// These layers need to be served from a local web server
+// ══════════════════════════════════════════════════════════════
+async function loadTransitLayer(key) {
+  if (transitLoaded[key]) return;
+  const cfg = TRANSIT_CONFIGS[key];
+  if (!cfg) return;
+  try {
+    const collections = await Promise.all(cfg.files.map(f => fetch(f).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+    // Normalize each GeoJSON payload into a feature collection
+    function toFeatures(c) {
+      if (c.type === 'FeatureCollection') return c.features || [];
+      if (c.type === 'GeometryCollection') return (c.geometries || []).map(g => ({ type: 'Feature', geometry: g, properties: {} }));
+      if (c.type === 'Feature') return [c];
+      // Fall back to a single feature for raw geometry input
+      return [{ type: 'Feature', geometry: c, properties: {} }];
+    }
+    const merged = {
+      type: 'FeatureCollection',
+      features: collections.flatMap(toFeatures)
+    };
+    if (!map.getSource(key)) {
+      map.addSource(key, { type: 'geojson', data: merged });
+    }
+    if (!map.getLayer('transit-' + key)) {
+      // DC Metro uses per-line colors from the NAME property (red, blue, yellow, etc.)
+      let lineColor = cfg.color;
+      if (key === 'dc-metro') {
+        lineColor = [
+          'match',
+          ['downcase', ['get', 'NAME']],
+          'red', '#E51C15',
+          'blue', '#0087CB',
+          'yellow', '#FFD700',
+          'orange', '#FF7F00',
+          'silver', '#A8A8A8',
+          'green', '#00A251',
+          '#999999'  // fallback color
+        ];
+      }
+
+      const layerSpec = {
+        id: 'transit-' + key,
+        type: 'line',
+        source: key,
+        layout: { 'line-join': 'round', 'line-cap': 'round', visibility: 'none' },
+        paint: {
+          'line-color': lineColor,
+          'line-width': cfg.width,
+          'line-opacity': 0.85
+        }
+      };
+      if (cfg.dashed) layerSpec.paint['line-dasharray'] = [4, 2];
+      // Place transit lines below the asset points so the points stay visible
+      map.addLayer(layerSpec, 'gwp-district-fill');
+    }
+    transitLoaded[key] = true;
+  } catch (err) {
+    console.warn('Transit layer "' + key + '" could not load. Serve via local server to enable transit layers. Error:', err.message);
+    // Match checkboxes whose data-transit is exactly this key, or a comma-separated
+    // list that includes this key (e.g. the combined "city metro systems" toggle)
+    document.querySelectorAll('[data-transit]').forEach(el => {
+      const keys = el.dataset.transit.split(',').map(k => k.trim());
+      if (keys.includes(key)) {
+        el.closest('.transit-item').classList.add('unavailable');
+        el.disabled = true;
+      }
+    });
+  }
+}
+
+function setTransitVisibility(key, visible) {
+  const layerId = 'transit-' + key;
+  if (map.getLayer(layerId)) {
+    map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+  }
+}
+
+document.querySelectorAll('.transit-toggle').forEach(cb => {
+  cb.addEventListener('change', async () => {
+    // Support a single checkbox controlling multiple transit layers at once
+    // (data-transit can be a comma-separated list, e.g. all city metro systems)
+    const keys = cb.dataset.transit.split(',').map(k => k.trim());
+    if (cb.checked) {
+      await Promise.all(keys.map(key => loadTransitLayer(key)));
+      keys.forEach(key => setTransitVisibility(key, true));
+    } else {
+      keys.forEach(key => setTransitVisibility(key, false));
+    }
+    popup.remove();
+  });
+});
+
+// ══════════════════════════════════════════════════════════════
+// Filtering logic for categories, search, and HBCU-only views
+// ══════════════════════════════════════════════════════════════
+const SEARCHABLE_FIELDS = ['name', 'focus', 'industry', 'stakeholderGroup', 'fullAddress', 'notes', 'msa', 'city', 'st', 'category'];
+
+function buildSearchFilter(q) {
+  if (!q) return null;
+  const terms = SEARCHABLE_FIELDS.map(field => ['>=', ['index-of', q, ['downcase', ['coalesce', ['get', field], '']]], 0]);
+  return ['any'].concat(terms);
+}
+
+function matchesSearchQuery(feature, q) {
+  if (!q) return true;
+  const props = feature.properties || {};
+  const normalized = q.toLowerCase();
+  return SEARCHABLE_FIELDS.some(field => String(props[field] ?? '').toLowerCase().includes(normalized));
+}
+
+function getActiveCategories() {
+  return [...document.querySelectorAll('.cat-checkbox:checked')].map(cb => cb.value);
+}
+
+function buildFilter() {
+  const cats = getActiveCategories();
+  if (cats.length === 0) return ['==', ['id'], ''];
+
+  const hbcuOnly = document.getElementById('hbcu-only')?.checked;
+  let f = ['in', ['get', 'category'], ['literal', cats]];
+
+  if (hbcuOnly && cats.includes('Major Universities')) {
+    f = ['all', f, ['any',
+      ['!=', ['get', 'category'], 'Major Universities'],
+      ['==', ['get', 'hbcu'], 'Yes']
+    ]];
+  }
+
+  const q = document.getElementById('search-input')?.value.trim().toLowerCase();
+  if (q) {
+    const searchFilter = buildSearchFilter(q);
+    if (searchFilter) f = ['all', f, searchFilter];
+  }
+
+  return f;
+}
+
+function applyFilters() {
+  // If the map style is still loading, wait until it is ready before applying filters.
+  // This keeps the map and the count display in sync.
+  if (!map.isStyleLoaded()) {
+    map.once('idle', applyFilters);
+    return;
+  }
+  const f = buildFilter();
+  if (hubIconsReady) {
+    map.setFilter('gwp-points', ['all', f, ['!=', ['get', 'category'], 'Major Transportation Hubs']]);
+    if (map.getLayer('gwp-points-hubs')) {
+      map.setFilter('gwp-points-hubs', ['all', f, ['==', ['get', 'category'], 'Major Transportation Hubs']]);
+    }
+  } else {
+    map.setFilter('gwp-points', f);
+  }
+  map.setFilter('gwp-labels', f);
+
+  const districtsOn = getActiveCategories().includes('Innovation Districts');
+  if (map.getLayer('gwp-district-fill')) {
+    map.setLayoutProperty('gwp-district-fill', 'visibility', districtsOn ? 'visible' : 'none');
+    map.setLayoutProperty('gwp-district-outline', 'visibility', districtsOn ? 'visible' : 'none');
+  }
+
+  updateCount();
+}
+
+function updateCount() {
+  if (!GWP_DATA) return;
+  const cats = getActiveCategories();
+  const hbcuOnly = document.getElementById('hbcu-only')?.checked;
+  const q = document.getElementById('search-input')?.value.trim().toLowerCase();
+
+  const ptFeats = GWP_DATA.features.filter(f => f.geometry.type === 'Point');
+  const matchesFilters = f => {
+    const p = f.properties;
+    if (!cats.includes(p.category)) return false;
+    if (hbcuOnly && p.category === 'Major Universities' && p.hbcu !== 'Yes') return false;
+    if (q && !matchesSearchQuery(f, q)) return false;
+    return true;
+  };
+  const visible = ptFeats.filter(matchesFilters);
+
+  const el = document.getElementById('count-num');
+  if (el) el.textContent = visible.length;
+
+  // Update the counts shown for each category group
+  const groups = {
+    corporate:      ['Board / Leadership Council','Board / LC (Additional Offices)','Fortune 500 Companies'],
+    innovation:     ['Federal Labs & Research Centers','Major Universities','Innovation Districts','Incubators & Accelerators'],
+    infrastructure: ['Major Transportation Hubs'],
+    place:          ['Sports & Entertainment Venues']
+  };
+  Object.entries(groups).forEach(([g, gCats]) => {
+    const count = ptFeats.filter(f => gCats.includes(f.properties.category) && matchesFilters(f)).length;
+    const el = document.getElementById('count-' + g);
+    if (el) el.textContent = count > 0 ? count : '';
+  });
+}
+
+// Keep the group-level checkboxes in sync with their child items
+document.querySelectorAll('.group-checkbox').forEach(gcb => {
+  gcb.addEventListener('change', () => {
+    const group = gcb.dataset.group;
+    document.querySelectorAll(`.cat-checkbox[data-group="${group}"]`).forEach(cb => { cb.checked = gcb.checked; });
+    applyFilters();
+    popup.remove();
+  });
+});
+
+function syncGroupCheckbox(group) {
+  const children = [...document.querySelectorAll(`.cat-checkbox[data-group="${group}"]`)];
+  const gcb = document.querySelector(`.group-checkbox[data-group="${group}"]`);
+  if (!gcb) return;
+  const all = children.every(c => c.checked);
+  const some = children.some(c => c.checked);
+  gcb.checked = all;
+  gcb.indeterminate = !all && some;
+}
+
+document.querySelectorAll('.cat-checkbox').forEach(cb => {
+  cb.addEventListener('change', () => {
+    syncGroupCheckbox(cb.dataset.group);
+    applyFilters();
+    popup.remove();
+  });
+});
+
+document.getElementById('hbcu-only')?.addEventListener('change', () => { applyFilters(); });
+
+// Apply filters after a short pause so search input feels responsive
+let searchTimeout;
+document.getElementById('search-input')?.addEventListener('input', () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(applyFilters, 200);
+});
+
+// Select all or clear all category filters at once
+document.getElementById('select-all')?.addEventListener('click', () => {
+  document.querySelectorAll('.cat-checkbox,.group-checkbox').forEach(cb => { cb.checked = true; cb.indeterminate = false; });
+  applyFilters();
+});
+
+document.getElementById('clear-all')?.addEventListener('click', () => {
+  document.querySelectorAll('.cat-checkbox,.group-checkbox').forEach(cb => { cb.checked = false; cb.indeterminate = false; });
+  applyFilters();
+  popup.remove();
+});
+
+// Apply the preset quick-view combinations
+document.querySelectorAll('.qv-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const preset = QUICK_VIEWS[btn.dataset.view];
+    if (!preset) return;
+
+    document.querySelectorAll('.cat-checkbox').forEach(cb => {
+      cb.checked = preset.cats.includes(cb.value);
+    });
+    document.querySelectorAll('.group-checkbox').forEach(gcb => {
+      syncGroupCheckbox(gcb.dataset.group);
+    });
+
+    // Turn the transit layers on or off based on the selected preset
+    // (data-transit can be a comma-separated list for combined toggles)
+    document.querySelectorAll('.transit-toggle').forEach(async cb => {
+      cb.checked = preset.transit;
+      const keys = cb.dataset.transit.split(',').map(k => k.trim());
+      if (preset.transit) {
+        await Promise.all(keys.map(key => loadTransitLayer(key)));
+        keys.forEach(key => setTransitVisibility(key, true));
+      } else {
+        keys.forEach(key => setTransitVisibility(key, false));
+      }
+    });
+
+    document.querySelectorAll('.qv-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+    popup.remove();
+  });
+});
+
+// Reset the controls and return the map to its default state
+document.getElementById('reset-filters')?.addEventListener('click', () => {
+  document.querySelectorAll('.cat-checkbox,.group-checkbox').forEach(cb => { cb.checked = true; cb.indeterminate = false; });
+  document.querySelectorAll('.transit-toggle').forEach(cb => { cb.checked = false; });
+  Object.keys(TRANSIT_CONFIGS).forEach(k => setTransitVisibility(k, false));
+  document.getElementById('hbcu-only').checked = false;
+  document.getElementById('search-input').value = '';
+  document.querySelectorAll('.qv-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.district-zoom-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.zoom-btn[data-region="full"]')?.classList.add('active');
+  map.fitBounds(ZOOM_REGIONS['full'], { padding: 50, duration: 900 });
+  applyFilters();
+  popup.remove();
+});
+
+// ══════════════════════════════════════════════════════════════
+// ONBOARDING: shared controller for the greeting modal, tutorial
+// walkthrough, and their sidebar re-entry point.
+// States: idle -> greeting -> tour(step N) -> done
+// None of this gates map init above - the map loads in the
+// background regardless of whether onboarding UI is showing.
+// ══════════════════════════════════════════════════════════════
+const ONBOARDING_VERSION = 'v1';
+const ONBOARDING_STORAGE_KEY = 'gwp-onboarding-' + ONBOARDING_VERSION + '-dismissed';
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const TUTORIAL_STEPS = [
+  {
+    title: 'Search',
+    caption: 'Type a name, industry or keyword to see related assets on the map.',
+    video: 'assets/video/tutorial-step-1.mp4',
+    poster: 'assets/video/tutorial-step-1-poster.jpg'
+  },
+  {
+    title: 'Category filters & groups',
+    caption: 'Expand each group to filter by specific categories, from corporate bases to universities and innovation districts.',
+    video: 'assets/video/tutorial-step-2.mp4',
+    poster: 'assets/video/tutorial-step-2-poster.jpg'
+  },
+  {
+    title: 'Quick view presets',
+    caption: 'Apply a preset combination of categories and layers to explore a specific theme in one click.',
+    video: 'assets/video/tutorial-step-3.mp4',
+    poster: 'assets/video/tutorial-step-3-poster.jpg'
+  },
+  {
+    title: 'Zoom to region & districts',
+    caption: 'Jump to DC, Baltimore or Richmond, or zoom directly to one of the region\'s innovation districts.',
+    video: 'assets/video/tutorial-step-4.mp4',
+    poster: 'assets/video/tutorial-step-4-poster.jpg'
+  },
+  {
+    title: 'Boundary layers & transit',
+    caption: 'Overlay state or metro boundaries and toggle transit lines to see how the region connects.',
+    video: 'assets/video/tutorial-step-5.mp4',
+    poster: 'assets/video/tutorial-step-5-poster.jpg'
+  },
+  {
+    title: 'Asset & district details',
+    caption: 'Click any point or shaded district for its full details, including address, industry and more.',
+    video: 'assets/video/tutorial-step-6.mp4',
+    poster: 'assets/video/tutorial-step-6-poster.jpg'
+  }
+];
+
+const onboarding = { state: 'idle', step: 0 };
+
+function readOnboardingDismissed() {
+  try {
+    return localStorage.getItem(ONBOARDING_STORAGE_KEY) === 'true';
+  } catch (err) {
+    return false; // localStorage unavailable - fail open, show the modal
+  }
+}
+
+function writeOnboardingDismissed() {
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+  } catch (err) {
+    // localStorage unavailable - nothing to persist, onboarding will just show again next visit
+  }
+}
+
+const onboardingBackdrop = document.getElementById('onboarding-backdrop');
+const onboardingCard = document.getElementById('onboarding-card');
+const onboardingGreeting = document.getElementById('onboarding-greeting');
+const onboardingTutorial = document.getElementById('onboarding-tutorial');
+const onboardingDontAsk = document.getElementById('onboarding-dont-ask');
+
+// Focus trap: keep Tab/Shift+Tab cycling within the modal card while it's open
+function getFocusableEls(container) {
+  return [...container.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter(el => el.offsetParent !== null);
+}
+
+function trapOnboardingFocus(e) {
+  const focusables = getFocusableEls(onboardingCard);
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+function onOnboardingKeydown(e) {
+  if (e.key === 'Tab') {
+    trapOnboardingFocus(e);
+    return;
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (onboarding.state === 'tour') exitTutorial();
+    else exitGreeting(false);
+    return;
+  }
+  if (onboarding.state === 'tour') {
+    if (e.key === 'ArrowRight') { e.preventDefault(); tutorialNext(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); tutorialBack(); }
+  }
+}
+
+function openOnboardingOverlay() {
+  onboardingBackdrop.hidden = false;
+  document.addEventListener('keydown', onOnboardingKeydown, true);
+}
+
+// Clicking the backdrop itself intentionally does nothing - no listener is
+// attached to it, so only the explicit controls below can close the overlay.
+function closeOnboardingOverlay() {
+  onboardingBackdrop.hidden = true;
+  document.removeEventListener('keydown', onOnboardingKeydown, true);
+  onboarding.state = 'done';
+  document.getElementById('search-input')?.focus();
+}
+
+function persistDismissalIfChecked() {
+  if (onboardingDontAsk?.checked) writeOnboardingDismissed();
+}
+
+function enterGreeting() {
+  onboarding.state = 'greeting';
+  onboardingCard.setAttribute('aria-labelledby', 'onboarding-title');
+  onboardingGreeting.hidden = false;
+  onboardingTutorial.hidden = true;
+  openOnboardingOverlay();
+  requestAnimationFrame(() => document.getElementById('onboarding-ok')?.focus());
+}
+
+function exitGreeting(launchTour) {
+  persistDismissalIfChecked();
+  if (launchTour) enterTutorial();
+  else closeOnboardingOverlay();
+}
+
+// Video <source> elements are only populated the first time the tour
+// actually starts (inside renderTutorialStep), so nothing under
+// assets/video/ is ever requested during initial page load.
+function renderTutorialStep() {
+  const step = TUTORIAL_STEPS[onboarding.step];
+  const video = document.getElementById('tutorial-video');
+  const source = video.querySelector('source');
+  const caption = document.getElementById('tutorial-caption');
+  const title = document.getElementById('tutorial-step-title');
+  const indicator = document.getElementById('tutorial-indicator');
+  const backBtn = document.getElementById('tutorial-back');
+  const nextBtn = document.getElementById('tutorial-next');
+
+  function applyStepContent() {
+    title.textContent = step.title;
+    caption.textContent = step.caption;
+    indicator.textContent = 'Step ' + (onboarding.step + 1) + ' of ' + TUTORIAL_STEPS.length;
+    video.poster = step.poster;
+    source.src = step.video;
+    video.load();
+    if (!prefersReducedMotion) {
+      video.play().catch(() => {}); // autoplay can reject before a user gesture on some browsers; harmless
+    }
+    const isFirst = onboarding.step === 0;
+    backBtn.disabled = isFirst;
+    backBtn.classList.toggle('is-hidden', isFirst);
+    nextBtn.textContent = onboarding.step === TUTORIAL_STEPS.length - 1 ? 'Get Started' : 'Next';
+  }
+
+  if (prefersReducedMotion) {
+    applyStepContent(); // no crossfade, no autoplay - static poster frame only
+    return;
+  }
+
+  onboardingTutorial.classList.add('is-transitioning');
+  setTimeout(() => {
+    applyStepContent();
+    onboardingTutorial.classList.remove('is-transitioning');
+  }, 220);
+}
+
+function enterTutorial() {
+  onboarding.state = 'tour';
+  onboarding.step = 0;
+  onboardingCard.setAttribute('aria-labelledby', 'tutorial-step-title');
+  onboardingGreeting.hidden = true;
+  onboardingTutorial.hidden = false;
+  renderTutorialStep();
+  openOnboardingOverlay();
+  requestAnimationFrame(() => document.getElementById('tutorial-next')?.focus());
+}
+
+function tutorialNext() {
+  if (onboarding.step < TUTORIAL_STEPS.length - 1) {
+    onboarding.step++;
+    renderTutorialStep();
+  } else {
+    exitTutorial(); // "Get Started" on the final step
+  }
+}
+
+function tutorialBack() {
+  if (onboarding.step > 0) {
+    onboarding.step--;
+    renderTutorialStep();
+  }
+}
+
+// Completion and skip both return to the default map state, same as Reset,
+// and both apply the "don't ask again" checkbox carried over from the greeting.
+function exitTutorial() {
+  document.getElementById('reset-filters')?.click();
+  persistDismissalIfChecked();
+  closeOnboardingOverlay();
+}
+
+document.getElementById('onboarding-ok')?.addEventListener('click', () => exitGreeting(true));
+document.getElementById('onboarding-skip')?.addEventListener('click', () => exitGreeting(false));
+document.getElementById('onboarding-close')?.addEventListener('click', () => {
+  if (onboarding.state === 'tour') exitTutorial();
+  else exitGreeting(false);
+});
+document.getElementById('tutorial-skip')?.addEventListener('click', exitTutorial);
+document.getElementById('tutorial-back')?.addEventListener('click', tutorialBack);
+document.getElementById('tutorial-next')?.addEventListener('click', tutorialNext);
+
+// Sidebar re-entry point - the only way back in for users who checked
+// "don't ask again"; jumps straight into the tour regardless of the stored flag.
+document.getElementById('onboarding-reopen')?.addEventListener('click', enterTutorial);
+
+// Kick off the onboarding flow on first load, unless previously dismissed.
+// This runs synchronously at script time, in parallel with the async
+// map.on('load', ...) data fetch above - neither blocks the other.
+if (!readOnboardingDismissed()) {
+  enterGreeting();
+}
+
+// ══════════════════════════════════════════════════════════════
+// ONBOARDING: reusable info icon + tooltip (Component 3)
+// Shows on hover AND keyboard focus (never hover-only); on touch
+// devices tapping the icon toggles it. Hoverable and Esc-dismissible
+// per WCAG 1.4.13. Position is computed in JS (fixed positioning)
+// so it always escapes the sidebar's own scroll clipping and flips
+// left instead of right if it would otherwise clip off-screen.
+// ══════════════════════════════════════════════════════════════
+let openInfoTooltip = null;
+
+function positionInfoTooltip(icon, tooltip) {
+  const iconRect = icon.getBoundingClientRect();
+  const tipRect = tooltip.getBoundingClientRect();
+  let left = iconRect.right + 8;
+  if (left + tipRect.width > window.innerWidth - 8) {
+    left = iconRect.left - 8 - tipRect.width; // flip left near the edge
+  }
+  left = Math.max(8, left);
+  let top = iconRect.top + iconRect.height / 2 - tipRect.height / 2;
+  top = Math.max(8, Math.min(top, window.innerHeight - tipRect.height - 8));
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = top + 'px';
+}
+
+function initInfoTooltip(icon) {
+  const tooltip = document.getElementById(icon.getAttribute('aria-describedby'));
+  if (!tooltip) return;
+  const hasHover = window.matchMedia('(hover: hover)').matches;
+  let closeTimer = null;
+
+  function show() {
+    if (openInfoTooltip && openInfoTooltip.tooltip !== tooltip) {
+      openInfoTooltip.tooltip.classList.remove('is-visible');
+    }
+    clearTimeout(closeTimer);
+    positionInfoTooltip(icon, tooltip);
+    tooltip.classList.add('is-visible');
+    openInfoTooltip = { icon, tooltip };
+  }
+  function hide() {
+    clearTimeout(closeTimer);
+    tooltip.classList.remove('is-visible');
+    if (openInfoTooltip && openInfoTooltip.tooltip === tooltip) openInfoTooltip = null;
+  }
+  function scheduleHide() {
+    closeTimer = setTimeout(hide, 150); // grace period so the pointer can travel onto the tooltip
+  }
+
+  if (hasHover) {
+    icon.addEventListener('mouseenter', show);
+    icon.addEventListener('mouseleave', scheduleHide);
+    tooltip.addEventListener('mouseenter', () => clearTimeout(closeTimer));
+    tooltip.addEventListener('mouseleave', scheduleHide);
+  } else {
+    icon.addEventListener('click', () => {
+      if (tooltip.classList.contains('is-visible')) hide();
+      else show();
+    });
+  }
+
+  // Keyboard focus always shows/hides it, regardless of hover capability
+  icon.addEventListener('focus', show);
+  icon.addEventListener('blur', scheduleHide);
+}
+
+document.querySelectorAll('.info-icon[aria-describedby]').forEach(initInfoTooltip);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openInfoTooltip) {
+    const { icon, tooltip } = openInfoTooltip;
+    tooltip.classList.remove('is-visible');
+    openInfoTooltip = null;
+    icon.focus();
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (openInfoTooltip && e.target !== openInfoTooltip.icon && !openInfoTooltip.tooltip.contains(e.target)) {
+    openInfoTooltip.tooltip.classList.remove('is-visible');
+    openInfoTooltip = null;
+  }
+});
+
+</script>
+</body>
+</html>
